@@ -34,53 +34,113 @@ from rent_airbnb.schemas import (
 @pytest.fixture()
 def airbnb_silver(spark):
     data = [
-        Row(pc4="1053", price_eur_night=150.0, review_score=95.0,
-            room_type="Entire home/apt", accommodates=4, bedrooms=2.0,
-            is_price_outlier=False),
-        Row(pc4="1053", price_eur_night=100.0, review_score=90.0,
-            room_type="Private room", accommodates=2, bedrooms=1.0,
-            is_price_outlier=False),
-        Row(pc4="1053", price_eur_night=9000.0, review_score=99.0,
-            room_type="Entire home/apt", accommodates=6, bedrooms=3.0,
-            is_price_outlier=True),   # outlier — excluded from revenue
-        Row(pc4="1016", price_eur_night=200.0, review_score=88.0,
-            room_type="Entire home/apt", accommodates=3, bedrooms=1.0,
-            is_price_outlier=False),
+        Row(
+            pc4="1053",
+            price_eur_night=150.0,
+            review_score=95.0,
+            room_type="Entire home/apt",
+            accommodates=4,
+            bedrooms=2.0,
+            is_price_outlier=False,
+        ),
+        Row(
+            pc4="1053",
+            price_eur_night=100.0,
+            review_score=90.0,
+            room_type="Private room",
+            accommodates=2,
+            bedrooms=1.0,
+            is_price_outlier=False,
+        ),
+        Row(
+            pc4="1053",
+            price_eur_night=9000.0,
+            review_score=99.0,
+            room_type="Entire home/apt",
+            accommodates=6,
+            bedrooms=3.0,
+            is_price_outlier=True,
+        ),  # outlier — excluded from revenue
+        Row(
+            pc4="1016",
+            price_eur_night=200.0,
+            review_score=88.0,
+            room_type="Entire home/apt",
+            accommodates=3,
+            bedrooms=1.0,
+            is_price_outlier=False,
+        ),
     ]
-    schema = StructType([
-        StructField("pc4", StringType()),
-        StructField("price_eur_night", DoubleType()),
-        StructField("review_score", FloatType()),
-        StructField("room_type", StringType()),
-        StructField("accommodates", IntegerType()),
-        StructField("bedrooms", FloatType()),
-        StructField("is_price_outlier", BooleanType()),
-    ])
+    schema = StructType(
+        [
+            StructField("pc4", StringType()),
+            StructField("price_eur_night", DoubleType()),
+            StructField("review_score", FloatType()),
+            StructField("room_type", StringType()),
+            StructField("accommodates", IntegerType()),
+            StructField("bedrooms", FloatType()),
+            StructField("is_price_outlier", BooleanType()),
+        ]
+    )
     return spark.createDataFrame(data, schema)
 
 
 @pytest.fixture()
 def rentals_silver(spark):
     data = [
-        Row(listing_id="r1", pc4="1053", rent_eur_month=1200.0, additional_costs_eur=100.0,
-            property_type="Apartment", area_sqm=45, is_active=True, is_rent_outlier=False),
-        Row(listing_id="r2", pc4="1053", rent_eur_month=800.0, additional_costs_eur=50.0,
-            property_type="Room", area_sqm=20, is_active=True, is_rent_outlier=False),
-        Row(listing_id="r3", pc4="1016", rent_eur_month=1500.0, additional_costs_eur=150.0,
-            property_type="Apartment", area_sqm=60, is_active=True, is_rent_outlier=False),
-        Row(listing_id="r4", pc4="1020", rent_eur_month=900.0, additional_costs_eur=0.0,
-            property_type="Studio", area_sqm=30, is_active=False, is_rent_outlier=False),
+        Row(
+            listing_id="r1",
+            pc4="1053",
+            rent_eur_month=1200.0,
+            additional_costs_eur=100.0,
+            property_type="Apartment",
+            area_sqm=45,
+            is_active=True,
+            is_rent_outlier=False,
+        ),
+        Row(
+            listing_id="r2",
+            pc4="1053",
+            rent_eur_month=800.0,
+            additional_costs_eur=50.0,
+            property_type="Room",
+            area_sqm=20,
+            is_active=True,
+            is_rent_outlier=False,
+        ),
+        Row(
+            listing_id="r3",
+            pc4="1016",
+            rent_eur_month=1500.0,
+            additional_costs_eur=150.0,
+            property_type="Apartment",
+            area_sqm=60,
+            is_active=True,
+            is_rent_outlier=False,
+        ),
+        Row(
+            listing_id="r4",
+            pc4="1020",
+            rent_eur_month=900.0,
+            additional_costs_eur=0.0,
+            property_type="Studio",
+            area_sqm=30,
+            is_active=False,
+            is_rent_outlier=False,
+        ),
     ]
-    schema = StructType([
-        StructField("listing_id", StringType()),
-        StructField("pc4", StringType()),
-        StructField("rent_eur_month", DoubleType()),
-        StructField("additional_costs_eur", DoubleType()),
-        StructField("property_type", StringType()),
-        StructField("area_sqm", IntegerType()),
-        StructField("is_active", BooleanType()),
-        StructField("is_rent_outlier", BooleanType()),
-    ])
+    schema = StructType(
+        [
+            StructField("listing_id", StringType()),
+            StructField("pc4", StringType()),
+            StructField("rent_eur_month", DoubleType()),
+            StructField("additional_costs_eur", DoubleType()),
+            StructField("property_type", StringType()),
+            StructField("area_sqm", IntegerType()),
+            StructField("is_active", BooleanType()),
+            StructField("is_rent_outlier", BooleanType()),
+        ]
+    )
     return spark.createDataFrame(data, schema)
 
 
@@ -88,12 +148,14 @@ def rentals_silver(spark):
 # Revenue model tests
 # ---------------------------------------------------------------------------
 
-class TestRevenueModel:
 
+class TestRevenueModel:
     def test_airbnb_revenue_formula(self, spark, airbnb_silver):
         df = compute_airbnb_revenue(airbnb_silver)
         row = df.filter(F.col("price_eur_night") == 150.0).first()
-        expected = 150.0 * AIRBNB_OCCUPANCY_RATE * AIRBNB_NIGHTS_PER_YEAR * (1 - AIRBNB_PLATFORM_FEE_PCT)
+        expected = (
+            150.0 * AIRBNB_OCCUPANCY_RATE * AIRBNB_NIGHTS_PER_YEAR * (1 - AIRBNB_PLATFORM_FEE_PCT)
+        )
         assert abs(row["annual_revenue_eur"] - expected) < 0.01
 
     def test_airbnb_outlier_revenue_is_null(self, spark, airbnb_silver):
@@ -123,16 +185,26 @@ class TestRevenueModel:
     def test_export_airbnb_listing_revenue_columns(self, spark, airbnb_silver):
         df = export_airbnb_listing_revenue(airbnb_silver)
         assert set(df.columns) == {
-            "pc4", "room_type", "price_eur_night", "annual_revenue_eur",
-            "is_price_outlier", "revenue_model",
+            "pc4",
+            "room_type",
+            "price_eur_night",
+            "annual_revenue_eur",
+            "is_price_outlier",
+            "revenue_model",
         }
 
     def test_export_rental_listing_revenue_columns(self, spark, rentals_silver):
         df = export_rental_listing_revenue(rentals_silver)
         assert set(df.columns) == {
-            "listing_id", "pc4", "property_type", "rent_eur_month",
-            "additional_costs_eur", "annual_revenue_eur", "is_active",
-            "is_rent_outlier", "revenue_model",
+            "listing_id",
+            "pc4",
+            "property_type",
+            "rent_eur_month",
+            "additional_costs_eur",
+            "annual_revenue_eur",
+            "is_active",
+            "is_rent_outlier",
+            "revenue_model",
         }
 
 
@@ -140,8 +212,8 @@ class TestRevenueModel:
 # PC4 aggregation tests
 # ---------------------------------------------------------------------------
 
-class TestPC4Aggregation:
 
+class TestPC4Aggregation:
     def test_airbnb_pc4_row_count(self, spark, airbnb_silver):
         df = aggregate_airbnb_by_pc4(airbnb_silver)
         # 2 distinct PC4s
@@ -154,14 +226,18 @@ class TestPC4Aggregation:
 
     def test_rental_pc4_row_count(self, spark, rentals_silver):
         df = aggregate_rentals_by_pc4(rentals_silver)
-        assert df.count() == 3   # 1053, 1016, 1020
+        assert df.count() == 3  # 1053, 1016, 1020
 
     def test_airbnb_avg_revenue_excludes_outlier(self, spark, airbnb_silver):
         """Avg revenue for PC4 1053 should be based on 2 non-outlier listings."""
         df = aggregate_airbnb_by_pc4(airbnb_silver)
         pc1053 = df.filter(F.col("pc4") == "1053").first()
-        rev_150 = 150.0 * AIRBNB_OCCUPANCY_RATE * AIRBNB_NIGHTS_PER_YEAR * (1 - AIRBNB_PLATFORM_FEE_PCT)
-        rev_100 = 100.0 * AIRBNB_OCCUPANCY_RATE * AIRBNB_NIGHTS_PER_YEAR * (1 - AIRBNB_PLATFORM_FEE_PCT)
+        rev_150 = (
+            150.0 * AIRBNB_OCCUPANCY_RATE * AIRBNB_NIGHTS_PER_YEAR * (1 - AIRBNB_PLATFORM_FEE_PCT)
+        )
+        rev_100 = (
+            100.0 * AIRBNB_OCCUPANCY_RATE * AIRBNB_NIGHTS_PER_YEAR * (1 - AIRBNB_PLATFORM_FEE_PCT)
+        )
         expected_avg = (rev_150 + rev_100) / 2
         assert abs(pc1053["avg_annual_revenue_eur"] - expected_avg) < 1.0
 
@@ -170,8 +246,8 @@ class TestPC4Aggregation:
 # Investment comparison tests
 # ---------------------------------------------------------------------------
 
-class TestInvestmentComparison:
 
+class TestInvestmentComparison:
     @pytest.fixture()
     def comparison(self, spark, airbnb_silver, rentals_silver):
         ab_pc4 = aggregate_airbnb_by_pc4(airbnb_silver)

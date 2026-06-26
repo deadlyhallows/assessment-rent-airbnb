@@ -13,7 +13,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from rent_airbnb.pipeline import PipelineConfig, get_or_create_spark, run_bronze, run_silver, run_gold
+from rent_airbnb.pipeline import (
+    PipelineConfig,
+    get_or_create_spark,
+    run_bronze,
+    run_silver,
+    run_gold,
+)
 from pyspark.sql import functions as F
 
 config = PipelineConfig(
@@ -77,45 +83,57 @@ airbnb_pc4, rentals_pc4, comparison, top = run_gold(spark, config, airbnb_silver
 
 # %%
 print("=== AIRBNB BY PC4 ===")
-(airbnb_pc4
- .orderBy(F.desc("avg_annual_revenue_eur"))
- .select("pc4", "listing_count", "median_price_eur_night",
-         "avg_annual_revenue_eur", "avg_review_score", "pct_entire_home")
- .show(15))
+(
+    airbnb_pc4.orderBy(F.desc("avg_annual_revenue_eur"))
+    .select(
+        "pc4",
+        "listing_count",
+        "median_price_eur_night",
+        "avg_annual_revenue_eur",
+        "avg_review_score",
+        "pct_entire_home",
+    )
+    .show(15)
+)
 
 # %%
 print("=== RENTALS BY PC4 ===")
-(rentals_pc4
- .orderBy(F.desc("avg_annual_revenue_eur"))
- .select("pc4", "listing_count", "median_rent_eur_month",
-         "avg_annual_revenue_eur", "avg_area_sqm")
- .show(15))
+(
+    rentals_pc4.orderBy(F.desc("avg_annual_revenue_eur"))
+    .select(
+        "pc4", "listing_count", "median_rent_eur_month", "avg_annual_revenue_eur", "avg_area_sqm"
+    )
+    .show(15)
+)
 
 # %%
 print("=== INVESTMENT COMPARISON ===")
-(comparison
- .filter(F.col("data_confidence").isin(["high", "medium"]))
- .orderBy(F.desc("airbnb_avg_annual_revenue_eur"))
- .select(
-     "pc4",
-     "airbnb_listing_count",
-     F.round("airbnb_avg_annual_revenue_eur", 0).alias("airbnb_annual_eur"),
-     "rental_listing_count",
-     F.round("rental_avg_annual_revenue_eur", 0).alias("rental_annual_eur"),
-     F.round("revenue_delta_eur", 0).alias("delta_eur"),
-     F.round("revenue_uplift_pct", 1).alias("uplift_pct"),
-     "recommendation",
-     "data_confidence",
- )
- .show(25))
+(
+    comparison.filter(F.col("data_confidence").isin(["high", "medium"]))
+    .orderBy(F.desc("airbnb_avg_annual_revenue_eur"))
+    .select(
+        "pc4",
+        "airbnb_listing_count",
+        F.round("airbnb_avg_annual_revenue_eur", 0).alias("airbnb_annual_eur"),
+        "rental_listing_count",
+        F.round("rental_avg_annual_revenue_eur", 0).alias("rental_annual_eur"),
+        F.round("revenue_delta_eur", 0).alias("delta_eur"),
+        F.round("revenue_uplift_pct", 1).alias("uplift_pct"),
+        "recommendation",
+        "data_confidence",
+    )
+    .show(25)
+)
 
 # %%
 print("=== TOP 20 INVESTMENT OPPORTUNITIES (Airbnb-first) ===")
 top.select(
-    "pc4", "airbnb_revenue_rank",
+    "pc4",
+    "airbnb_revenue_rank",
     F.round("airbnb_avg_annual_revenue_eur", 0).alias("airbnb_annual_eur"),
     F.round("rental_avg_annual_revenue_eur", 0).alias("rental_annual_eur"),
-    "recommendation", "data_confidence",
+    "recommendation",
+    "data_confidence",
 ).show(20)
 
 # %% [markdown]
@@ -123,25 +141,29 @@ top.select(
 
 # %%
 print("Recommendation breakdown across all PC4s with medium+ confidence:")
-(comparison
- .filter(F.col("data_confidence").isin(["high", "medium"]))
- .groupBy("recommendation")
- .agg(
-     F.count("*").alias("pc4_count"),
-     F.round(F.avg("revenue_uplift_pct"), 1).alias("avg_uplift_pct"),
- )
- .orderBy(F.desc("pc4_count"))
- .show())
+(
+    comparison.filter(F.col("data_confidence").isin(["high", "medium"]))
+    .groupBy("recommendation")
+    .agg(
+        F.count("*").alias("pc4_count"),
+        F.round(F.avg("revenue_uplift_pct"), 1).alias("avg_uplift_pct"),
+    )
+    .orderBy(F.desc("pc4_count"))
+    .show()
+)
 
 # %%
 # Revenue model assumptions
 from rent_airbnb.schemas import (
-    AIRBNB_OCCUPANCY_RATE, AIRBNB_PLATFORM_FEE_PCT,
-    AIRBNB_NIGHTS_PER_YEAR, RENTAL_OCCUPIED_MONTHS_PER_YEAR
+    AIRBNB_OCCUPANCY_RATE,
+    AIRBNB_PLATFORM_FEE_PCT,
+    AIRBNB_NIGHTS_PER_YEAR,
+    RENTAL_OCCUPIED_MONTHS_PER_YEAR,
 )
+
 print("Revenue model assumptions:")
-print(f"  Airbnb occupancy rate: {AIRBNB_OCCUPANCY_RATE*100:.0f}%")
-print(f"  Airbnb host fee: {AIRBNB_PLATFORM_FEE_PCT*100:.0f}%")
+print(f"  Airbnb occupancy rate: {AIRBNB_OCCUPANCY_RATE * 100:.0f}%")
+print(f"  Airbnb host fee: {AIRBNB_PLATFORM_FEE_PCT * 100:.0f}%")
 print(f"  Airbnb nights/year: {AIRBNB_NIGHTS_PER_YEAR}")
 print(f"  Rental occupied months/year: {RENTAL_OCCUPIED_MONTHS_PER_YEAR}")
 

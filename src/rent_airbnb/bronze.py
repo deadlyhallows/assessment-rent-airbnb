@@ -32,6 +32,7 @@ _RENTALS_ARRAY_SCALAR_FIELDS = (
 # Airbnb
 # ---------------------------------------------------------------------------
 
+
 def ingest_airbnb_bronze(
     spark: SparkSession,
     csv_path: str,
@@ -53,9 +54,8 @@ def ingest_airbnb_bronze(
     logger.info("Ingesting Airbnb bronze from %s", csv_path)
 
     df = (
-        spark.read
-        .option("header", "true")
-        .option("mode", "PERMISSIVE")      # keep bad rows — we'll quarantine in silver
+        spark.read.option("header", "true")
+        .option("mode", "PERMISSIVE")  # keep bad rows — we'll quarantine in silver
         .schema(AIRBNB_BRONZE_SCHEMA)
         .csv(csv_path)
     )
@@ -74,6 +74,7 @@ def ingest_airbnb_bronze(
 # ---------------------------------------------------------------------------
 # Kamernet / Rentals
 # ---------------------------------------------------------------------------
+
 
 def ingest_rentals_bronze(
     spark: SparkSession,
@@ -112,6 +113,7 @@ def ingest_rentals_bronze(
 # ---------------------------------------------------------------------------
 # Streaming variant for rentals (Level 4 stretch goal)
 # ---------------------------------------------------------------------------
+
 
 def ingest_rentals_bronze_streaming(
     spark: SparkSession,
@@ -160,11 +162,11 @@ def normalize_rentals_bronze_df(
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _add_metadata(df: DataFrame, source_file: str, layer: str, dataset: str) -> DataFrame:
     """Attach lineage metadata columns to any DataFrame."""
     return (
-        df
-        .withColumn("_ingested_at", F.lit(datetime.now(timezone.utc).isoformat()))
+        df.withColumn("_ingested_at", F.lit(datetime.now(timezone.utc).isoformat()))
         .withColumn("_source_file", F.lit(source_file))
         .withColumn("_layer", F.lit(layer))
         .withColumn("_dataset", F.lit(dataset))

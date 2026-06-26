@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 # Per-listing revenue
 # ---------------------------------------------------------------------------
 
+
 def compute_airbnb_revenue(df: DataFrame) -> DataFrame:
     """Add annual_revenue_eur column to Airbnb silver DataFrame.
 
@@ -55,8 +56,8 @@ def compute_airbnb_revenue(df: DataFrame) -> DataFrame:
             F.col("price_eur_night")
             * F.lit(AIRBNB_OCCUPANCY_RATE)
             * F.lit(AIRBNB_NIGHTS_PER_YEAR)
-            * F.lit(1 - AIRBNB_PLATFORM_FEE_PCT)
-        ).otherwise(F.lit(None).cast("double"))
+            * F.lit(1 - AIRBNB_PLATFORM_FEE_PCT),
+        ).otherwise(F.lit(None).cast("double")),
     ).withColumn("revenue_model", F.lit("airbnb"))
 
 
@@ -72,8 +73,8 @@ def compute_rental_revenue(df: DataFrame) -> DataFrame:
         F.when(
             F.col("is_active") & ~F.col("is_rent_outlier"),
             (F.col("rent_eur_month") + F.col("additional_costs_eur"))
-            * F.lit(RENTAL_OCCUPIED_MONTHS_PER_YEAR)
-        ).otherwise(F.lit(None).cast("double"))
+            * F.lit(RENTAL_OCCUPIED_MONTHS_PER_YEAR),
+        ).otherwise(F.lit(None).cast("double")),
     ).withColumn("revenue_model", F.lit("rental"))
 
 
@@ -114,6 +115,7 @@ def export_rental_listing_revenue(df: DataFrame, output_path: str | None = None)
 # PC4-level aggregations
 # ---------------------------------------------------------------------------
 
+
 def aggregate_airbnb_by_pc4(df: DataFrame, output_path: str | None = None) -> DataFrame:
     """Aggregate Airbnb revenue to PC4 level.
 
@@ -127,18 +129,26 @@ def aggregate_airbnb_by_pc4(df: DataFrame, output_path: str | None = None) -> Da
     """
     df_with_rev = compute_airbnb_revenue(df)
 
-    agg_df = df_with_rev.groupBy("pc4").agg(
-        F.count("*").alias("listing_count"),
-        F.percentile_approx("price_eur_night", 0.5).alias("median_price_eur_night"),
-        F.avg("annual_revenue_eur").alias("avg_annual_revenue_eur"),
-        F.percentile_approx("annual_revenue_eur", 0.25).alias("p25_annual_revenue_eur"),
-        F.percentile_approx("annual_revenue_eur", 0.75).alias("p75_annual_revenue_eur"),
-        F.avg("review_score").alias("avg_review_score"),
-        F.avg(F.when(F.col("room_type") == "Entire home/apt", 1).otherwise(0)).alias("pct_entire_home"),
-        F.avg(F.when(F.col("room_type") == "Private room", 1).otherwise(0)).alias("pct_private_room"),
-        F.avg("bedrooms").alias("avg_bedrooms"),
-        F.avg("accommodates").alias("avg_accommodates"),
-    ).withColumn("source", F.lit("airbnb"))
+    agg_df = (
+        df_with_rev.groupBy("pc4")
+        .agg(
+            F.count("*").alias("listing_count"),
+            F.percentile_approx("price_eur_night", 0.5).alias("median_price_eur_night"),
+            F.avg("annual_revenue_eur").alias("avg_annual_revenue_eur"),
+            F.percentile_approx("annual_revenue_eur", 0.25).alias("p25_annual_revenue_eur"),
+            F.percentile_approx("annual_revenue_eur", 0.75).alias("p75_annual_revenue_eur"),
+            F.avg("review_score").alias("avg_review_score"),
+            F.avg(F.when(F.col("room_type") == "Entire home/apt", 1).otherwise(0)).alias(
+                "pct_entire_home"
+            ),
+            F.avg(F.when(F.col("room_type") == "Private room", 1).otherwise(0)).alias(
+                "pct_private_room"
+            ),
+            F.avg("bedrooms").alias("avg_bedrooms"),
+            F.avg("accommodates").alias("avg_accommodates"),
+        )
+        .withColumn("source", F.lit("airbnb"))
+    )
 
     log_row_count(agg_df, "Airbnb PC4 gold: %d postal codes")
 
@@ -156,17 +166,23 @@ def aggregate_rentals_by_pc4(df: DataFrame, output_path: str | None = None) -> D
     """
     df_with_rev = compute_rental_revenue(df)
 
-    agg_df = df_with_rev.groupBy("pc4").agg(
-        F.count("*").alias("listing_count"),
-        F.percentile_approx("rent_eur_month", 0.5).alias("median_rent_eur_month"),
-        F.avg("annual_revenue_eur").alias("avg_annual_revenue_eur"),
-        F.percentile_approx("annual_revenue_eur", 0.25).alias("p25_annual_revenue_eur"),
-        F.percentile_approx("annual_revenue_eur", 0.75).alias("p75_annual_revenue_eur"),
-        F.avg("area_sqm").alias("avg_area_sqm"),
-        F.avg(F.when(F.col("property_type") == "Apartment", 1).otherwise(0)).alias("pct_apartment"),
-        F.avg(F.when(F.col("property_type") == "Room", 1).otherwise(0)).alias("pct_room"),
-        F.avg(F.when(F.col("property_type") == "Studio", 1).otherwise(0)).alias("pct_studio"),
-    ).withColumn("source", F.lit("rental"))
+    agg_df = (
+        df_with_rev.groupBy("pc4")
+        .agg(
+            F.count("*").alias("listing_count"),
+            F.percentile_approx("rent_eur_month", 0.5).alias("median_rent_eur_month"),
+            F.avg("annual_revenue_eur").alias("avg_annual_revenue_eur"),
+            F.percentile_approx("annual_revenue_eur", 0.25).alias("p25_annual_revenue_eur"),
+            F.percentile_approx("annual_revenue_eur", 0.75).alias("p75_annual_revenue_eur"),
+            F.avg("area_sqm").alias("avg_area_sqm"),
+            F.avg(F.when(F.col("property_type") == "Apartment", 1).otherwise(0)).alias(
+                "pct_apartment"
+            ),
+            F.avg(F.when(F.col("property_type") == "Room", 1).otherwise(0)).alias("pct_room"),
+            F.avg(F.when(F.col("property_type") == "Studio", 1).otherwise(0)).alias("pct_studio"),
+        )
+        .withColumn("source", F.lit("rental"))
+    )
 
     log_row_count(agg_df, "Rentals PC4 gold: %d postal codes")
 
@@ -179,6 +195,7 @@ def aggregate_rentals_by_pc4(df: DataFrame, output_path: str | None = None) -> D
 # ---------------------------------------------------------------------------
 # Investment comparison (the money table)
 # ---------------------------------------------------------------------------
+
 
 def build_investment_comparison(
     airbnb_pc4: DataFrame,
@@ -222,7 +239,7 @@ def build_investment_comparison(
     # Revenue delta
     df = df.withColumn(
         "revenue_delta_eur",
-        F.col("airbnb_avg_annual_revenue_eur") - F.col("rental_avg_annual_revenue_eur")
+        F.col("airbnb_avg_annual_revenue_eur") - F.col("rental_avg_annual_revenue_eur"),
     )
 
     # % uplift of winner over loser
@@ -233,24 +250,23 @@ def build_investment_comparison(
             & F.col("rental_avg_annual_revenue_eur").isNotNull(),
             F.abs(F.col("revenue_delta_eur"))
             / F.least(
-                F.col("airbnb_avg_annual_revenue_eur"),
-                F.col("rental_avg_annual_revenue_eur")
-            ) * 100
-        ).otherwise(F.lit(None).cast("double"))
+                F.col("airbnb_avg_annual_revenue_eur"), F.col("rental_avg_annual_revenue_eur")
+            )
+            * 100,
+        ).otherwise(F.lit(None).cast("double")),
     )
 
     # Recommendation
     df = df.withColumn(
         "recommendation",
-        F.when(
-            F.col("airbnb_avg_annual_revenue_eur").isNull(), F.lit("rental_only")
-        ).when(
-            F.col("rental_avg_annual_revenue_eur").isNull(), F.lit("airbnb_only")
-        ).when(
-            F.col("revenue_uplift_pct") < 5, F.lit("neutral")          # <5% difference
-        ).when(
-            F.col("revenue_delta_eur") > 0, F.lit("airbnb")
-        ).otherwise(F.lit("rental"))
+        F.when(F.col("airbnb_avg_annual_revenue_eur").isNull(), F.lit("rental_only"))
+        .when(F.col("rental_avg_annual_revenue_eur").isNull(), F.lit("airbnb_only"))
+        .when(
+            F.col("revenue_uplift_pct") < 5,
+            F.lit("neutral"),  # <5% difference
+        )
+        .when(F.col("revenue_delta_eur") > 0, F.lit("airbnb"))
+        .otherwise(F.lit("rental")),
     )
 
     # Data confidence
@@ -258,11 +274,13 @@ def build_investment_comparison(
         "data_confidence",
         F.when(
             (F.col("airbnb_listing_count") >= 10) & (F.col("rental_listing_count") >= 10),
-            F.lit("high")
-        ).when(
+            F.lit("high"),
+        )
+        .when(
             (F.col("airbnb_listing_count") >= 5) | (F.col("rental_listing_count") >= 5),
-            F.lit("medium")
-        ).otherwise(F.lit("low"))
+            F.lit("medium"),
+        )
+        .otherwise(F.lit("low")),
     )
 
     # Rank PC4s by absolute airbnb revenue (best investment opportunities)
@@ -280,6 +298,7 @@ def build_investment_comparison(
 # ---------------------------------------------------------------------------
 # Top opportunities summary
 # ---------------------------------------------------------------------------
+
 
 def top_investment_opportunities(
     comparison_df: DataFrame,
@@ -303,15 +322,10 @@ def top_investment_opportunities(
     rank = conf_rank.get(confidence, 2)
 
     return (
-        comparison_df
-        .filter(
-            F.col("data_confidence").isin(
-                [k for k, v in conf_rank.items() if v >= rank]
-            )
+        comparison_df.filter(
+            F.col("data_confidence").isin([k for k, v in conf_rank.items() if v >= rank])
         )
-        .filter(
-            F.col("recommendation").isin(["airbnb", "neutral", "airbnb_only"])
-        )
+        .filter(F.col("recommendation").isin(["airbnb", "neutral", "airbnb_only"]))
         .orderBy(F.desc("airbnb_avg_annual_revenue_eur"))
         .limit(n)
     )

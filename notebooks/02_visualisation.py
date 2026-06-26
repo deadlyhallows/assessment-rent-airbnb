@@ -80,12 +80,7 @@ plt.show()
 # ## Recommendation breakdown (all PC4s)
 
 # %%
-rec_counts = (
-    comparison.groupBy("recommendation")
-    .count()
-    .orderBy(F.desc("count"))
-    .toPandas()
-)
+rec_counts = comparison.groupBy("recommendation").count().orderBy(F.desc("count")).toPandas()
 
 fig, ax = plt.subplots(figsize=(7, 4))
 ax.bar(rec_counts["recommendation"], rec_counts["count"], color="#6C757D")

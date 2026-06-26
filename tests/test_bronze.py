@@ -41,7 +41,7 @@ def sample_rentals_json(tmp_path):
         },
         {
             "_id": ["def456"],
-            "city": "Rotterdam",     # should be excluded in silver
+            "city": "Rotterdam",  # should be excluded in silver
             "postalCode": "3074HN",
             "rent": "€ 500,-",
             "areaSqm": "14 m2",
@@ -66,17 +66,28 @@ def sample_rentals_json(tmp_path):
 # Airbnb bronze tests
 # ---------------------------------------------------------------------------
 
-class TestAirbnbBronze:
 
+class TestAirbnbBronze:
     def test_row_count(self, spark, sample_airbnb_csv):
         df = ingest_airbnb_bronze(spark, sample_airbnb_csv)
         assert df.count() == 3
 
     def test_all_columns_present(self, spark, sample_airbnb_csv):
         df = ingest_airbnb_bronze(spark, sample_airbnb_csv)
-        expected = {"zipcode", "latitude", "longitude", "room_type",
-                    "accommodates", "bedrooms", "price", "review_scores_value",
-                    "_ingested_at", "_source_file", "_layer", "_dataset"}
+        expected = {
+            "zipcode",
+            "latitude",
+            "longitude",
+            "room_type",
+            "accommodates",
+            "bedrooms",
+            "price",
+            "review_scores_value",
+            "_ingested_at",
+            "_source_file",
+            "_layer",
+            "_dataset",
+        }
         assert expected.issubset(set(df.columns))
 
     def test_metadata_columns(self, spark, sample_airbnb_csv):
@@ -111,8 +122,8 @@ class TestAirbnbBronze:
 # Rentals bronze tests
 # ---------------------------------------------------------------------------
 
-class TestRentalsBronze:
 
+class TestRentalsBronze:
     def test_row_count(self, spark, sample_rentals_json):
         df = ingest_rentals_bronze(spark, sample_rentals_json)
         assert df.count() == 2

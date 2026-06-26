@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 # Config
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class PipelineConfig:
     """All paths and toggles for the pipeline.
@@ -38,6 +39,7 @@ class PipelineConfig:
     Defaults point to the repo-relative data/ directory so the pipeline
     works out-of-the-box locally. Override for GCS/S3/ABFS in Databricks.
     """
+
     # Input paths
     airbnb_csv_path: str = "data/input/airbnb.csv"
     rentals_json_path: str = "data/input/rentals.json"
@@ -51,14 +53,16 @@ class PipelineConfig:
     streaming_checkpoint_path: str = "data/output/_checkpoints/rentals_stream"
 
     # Feature flags
-    geo_enrich: bool = True           # use geojson for missing PC4
-    write_quarantine: bool = True     # write bad records to _quarantine/
+    geo_enrich: bool = True  # use geojson for missing PC4
+    write_quarantine: bool = True  # write bad records to _quarantine/
 
     # Spark config overrides (applied before session creation)
-    spark_configs: dict = field(default_factory=lambda: {
-        "spark.sql.shuffle.partitions": "8",     # sensible for ~10k rows
-        "spark.sql.adaptive.enabled": "true",
-    })
+    spark_configs: dict = field(
+        default_factory=lambda: {
+            "spark.sql.shuffle.partitions": "8",  # sensible for ~10k rows
+            "spark.sql.adaptive.enabled": "true",
+        }
+    )
 
     @property
     def bronze_airbnb_path(self) -> str:
@@ -114,7 +118,9 @@ class PipelineConfig:
         return cls(
             airbnb_csv_path=os.getenv("AIRBNB_CSV_PATH", "data/input/airbnb.csv"),
             rentals_json_path=os.getenv("RENTALS_JSON_PATH", "data/input/rentals.json"),
-            post_codes_geojson_path=os.getenv("POST_CODES_GEOJSON_PATH", "data/input/geo/post_codes.geojson"),
+            post_codes_geojson_path=os.getenv(
+                "POST_CODES_GEOJSON_PATH", "data/input/geo/post_codes.geojson"
+            ),
             output_base=os.getenv("OUTPUT_BASE", "data/output"),
             rentals_stream_dir=os.getenv("RENTALS_STREAM_DIR", "data/input/streaming/rentals"),
             streaming_checkpoint_path=os.getenv(
@@ -128,6 +134,7 @@ class PipelineConfig:
 # Session factory
 # ---------------------------------------------------------------------------
 
+
 def get_or_create_spark(config: PipelineConfig) -> SparkSession:
     """Return an existing SparkSession or create a new local one.
 
@@ -135,18 +142,12 @@ def get_or_create_spark(config: PipelineConfig) -> SparkSession:
     cluster session; locally it spins up a local[*] session.
     """
     master = os.getenv("SPARK_MASTER", "local[*]")
-    builder = (
-        SparkSession.builder
-        .appName("rent-airbnb-pipeline")
-        .master(master)
-    )
+    builder = SparkSession.builder.appName("rent-airbnb-pipeline").master(master)
 
     # macOS / VPN: hostname may not resolve to a bindable address
     if master.startswith("local"):
-        builder = (
-            builder
-            .config("spark.driver.bindAddress", "127.0.0.1")
-            .config("spark.driver.host", "127.0.0.1")
+        builder = builder.config("spark.driver.bindAddress", "127.0.0.1").config(
+            "spark.driver.host", "127.0.0.1"
         )
 
     for k, v in config.spark_configs.items():
@@ -161,6 +162,7 @@ def get_or_create_spark(config: PipelineConfig) -> SparkSession:
 # ---------------------------------------------------------------------------
 # Pipeline stages
 # ---------------------------------------------------------------------------
+
 
 def run_bronze(spark: SparkSession, config: PipelineConfig) -> tuple:
     """Stage 1: raw ingestion."""
@@ -219,6 +221,7 @@ def run_gold(spark, config: PipelineConfig, airbnb_silver=None, rentals_silver=N
 # Main entry point
 # ---------------------------------------------------------------------------
 
+
 def run(config: PipelineConfig | None = None) -> dict:
     """Execute the full medallion pipeline and return the gold DataFrames.
 
@@ -246,7 +249,9 @@ def run(config: PipelineConfig | None = None) -> dict:
 
     airbnb_bronze, rentals_bronze = run_bronze(spark, config)
     airbnb_silver, rentals_silver = run_silver(spark, config, airbnb_bronze, rentals_bronze)
-    airbnb_pc4, rentals_pc4, comparison, top = run_gold(spark, config, airbnb_silver, rentals_silver)
+    airbnb_pc4, rentals_pc4, comparison, top = run_gold(
+        spark, config, airbnb_silver, rentals_silver
+    )
 
     logger.info("=== PIPELINE COMPLETE ===")
     logger.info("Output written to: %s", config.output_base)

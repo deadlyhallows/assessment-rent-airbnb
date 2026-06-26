@@ -2,15 +2,13 @@
 # Deploy via: databricks bundle deploy && databricks bundle run rent_airbnb_dlt
 #
 # Expectations mirror src/rent_airbnb/quality.py
+# `spark` is injected by the Databricks DLT runtime (not available locally).
 
 import dlt
 
-# Pipeline configuration (set in resources/dlt_pipeline.yml)
-AIRBNB_CSV = spark.conf.get("airbnb_csv", "data/input/airbnb.csv")
-RENTALS_JSON = spark.conf.get("rentals_json", "data/input/rentals.json")
-POST_CODES_GEO = spark.conf.get("post_codes_geojson", "data/input/geo/post_codes.geojson")
-CATALOG = spark.conf.get("catalog", "main")
-SCHEMA = spark.conf.get("schema", "rent_airbnb")
+
+def _conf(key: str, default: str) -> str:
+    return spark.conf.get(key, default)
 
 
 @dlt.table(
@@ -20,7 +18,7 @@ SCHEMA = spark.conf.get("schema", "rent_airbnb")
 def bronze_airbnb():
     from rent_airbnb.bronze import ingest_airbnb_bronze
 
-    return ingest_airbnb_bronze(spark, AIRBNB_CSV)
+    return ingest_airbnb_bronze(spark, _conf("airbnb_csv", "data/input/airbnb.csv"))
 
 
 @dlt.table(
@@ -30,7 +28,7 @@ def bronze_airbnb():
 def bronze_rentals():
     from rent_airbnb.bronze import ingest_rentals_bronze
 
-    return ingest_rentals_bronze(spark, RENTALS_JSON)
+    return ingest_rentals_bronze(spark, _conf("rentals_json", "data/input/rentals.json"))
 
 
 @dlt.table(
@@ -38,7 +36,9 @@ def bronze_rentals():
     comment="Cleaned Airbnb listings with geo-enriched PC4",
 )
 @dlt.expect_or_drop("valid_pc4", "pc4 IS NOT NULL AND pc4 != ''")
-@dlt.expect_or_drop("valid_price", "price_eur_night IS NOT NULL AND price_eur_night BETWEEN 10 AND 5000")
+@dlt.expect_or_drop(
+    "valid_price", "price_eur_night IS NOT NULL AND price_eur_night BETWEEN 10 AND 5000"
+)
 @dlt.expect_or_drop(
     "valid_room_type",
     "room_type IN ('Entire home/apt', 'Private room', 'Shared room')",
@@ -50,7 +50,7 @@ def silver_airbnb():
     return clean_airbnb_silver(
         spark,
         bronze,
-        post_codes_geojson_path=POST_CODES_GEO,
+        post_codes_geojson_path=_conf("post_codes_geojson", "data/input/geo/post_codes.geojson"),
         quarantine_path=None,
     )
 
@@ -59,7 +59,9 @@ def silver_airbnb():
     name="silver_rentals",
     comment="Cleaned Amsterdam Kamernet rentals",
 )
-@dlt.expect_or_drop("valid_rent", "rent_eur_month IS NOT NULL AND rent_eur_month BETWEEN 200 AND 4000")
+@dlt.expect_or_drop(
+    "valid_rent", "rent_eur_month IS NOT NULL AND rent_eur_month BETWEEN 200 AND 4000"
+)
 @dlt.expect_or_drop("valid_pc4", "pc4 IS NOT NULL AND pc4 != ''")
 @dlt.expect_or_drop(
     "valid_property_type",

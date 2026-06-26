@@ -72,8 +72,7 @@ def run_rentals_streaming_pipeline(
     stream_dir = Path(config.rentals_stream_dir)
     if not stream_dir.exists() or not any(stream_dir.glob("*.json")):
         raise FileNotFoundError(
-            f"No streaming files in {stream_dir}. "
-            "Run: python scripts/prepare_streaming_source.py"
+            f"No streaming files in {stream_dir}. Run: python scripts/prepare_streaming_source.py"
         )
 
     logging.basicConfig(
@@ -85,23 +84,18 @@ def run_rentals_streaming_pipeline(
     checkpoint = config.streaming_checkpoint_path
 
     stream_df = (
-        spark.readStream
-        .format("json")
-        .option("maxFilesPerTrigger", 1)
-        .load(str(stream_dir))
+        spark.readStream.format("json").option("maxFilesPerTrigger", 1).load(str(stream_dir))
     )
 
     def _handler(batch_df: DataFrame, batch_id: int) -> None:
         process_rentals_stream_batch(batch_df, batch_id, spark, config)
 
-    writer = (
-        stream_df.writeStream
-        .foreachBatch(_handler)
-        .option("checkpointLocation", checkpoint)
-    )
+    writer = stream_df.writeStream.foreachBatch(_handler).option("checkpointLocation", checkpoint)
 
     if terminate_after_ms is not None:
-        query = writer.trigger(processingTime=f"{max(1, terminate_after_ms // 1000)} seconds").start()
+        query = writer.trigger(
+            processingTime=f"{max(1, terminate_after_ms // 1000)} seconds"
+        ).start()
         query.awaitTermination(timeout=terminate_after_ms + 5000)
     else:
         query = writer.start()
@@ -128,27 +122,20 @@ def ingest_rentals_bronze_streaming(
 
     if use_cloud:
         stream_df = (
-            spark.readStream
-            .format("cloudFiles")
+            spark.readStream.format("cloudFiles")
             .option("cloudFiles.format", "json")
             .option("cloudFiles.schemaLocation", checkpoint_path + "/schema")
             .load(stream_dir)
         )
     else:
-        stream_df = (
-            spark.readStream
-            .format("json")
-            .option("maxFilesPerTrigger", 1)
-            .load(stream_dir)
-        )
+        stream_df = spark.readStream.format("json").option("maxFilesPerTrigger", 1).load(stream_dir)
 
     stream_df = normalize_rentals_bronze_df(
         stream_df, source_file=stream_dir, dataset="rentals_stream"
     )
 
     query = (
-        stream_df.writeStream
-        .format("parquet")
+        stream_df.writeStream.format("parquet")
         .outputMode("append")
         .option("checkpointLocation", checkpoint_path)
         .start(output_path)

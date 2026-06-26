@@ -12,14 +12,14 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
-import json, re
+import json
+import re
 from collections import Counter
 
 DATA = REPO_ROOT / "data" / "input"
 
 spark = (
-    SparkSession.builder
-    .master("local[*]")
+    SparkSession.builder.master("local[*]")
     .appName("eda")
     .config("spark.sql.shuffle.partitions", "8")
     .config("spark.driver.bindAddress", "127.0.0.1")
@@ -41,22 +41,22 @@ print("Total rows:", airbnb_raw.count())
 
 # Zipcode quality
 total = airbnb_raw.count()
-missing_zip = airbnb_raw.filter(F.col("zipcode").isNull() | (F.trim(F.col("zipcode")) == "")).count()
-print(f"Missing zipcode: {missing_zip} / {total} ({missing_zip/total*100:.1f}%)")
+missing_zip = airbnb_raw.filter(
+    F.col("zipcode").isNull() | (F.trim(F.col("zipcode")) == "")
+).count()
+print(f"Missing zipcode: {missing_zip} / {total} ({missing_zip / total * 100:.1f}%)")
 
 # Zipcode format breakdown
-from pyspark.sql.functions import regexp_extract, length, trim
+from pyspark.sql.functions import trim
 
 airbnb_raw = airbnb_raw.withColumn("zip_clean", trim(F.col("zipcode")))
-four_digit  = airbnb_raw.filter(F.col("zip_clean").rlike(r"^\d{4}$")).count()
+four_digit = airbnb_raw.filter(F.col("zip_clean").rlike(r"^\d{4}$")).count()
 with_suffix = airbnb_raw.filter(F.col("zip_clean").rlike(r"^\d{4}\s*[A-Z]{2}$")).count()
 print(f"4-digit clean: {four_digit}, with letter suffix: {with_suffix}")
 
 # %%
 # Price distribution
-airbnb_raw.select(
-    F.col("price").cast("double").alias("price")
-).agg(
+airbnb_raw.select(F.col("price").cast("double").alias("price")).agg(
     F.min("price").alias("min"),
     F.percentile_approx("price", 0.25).alias("p25"),
     F.percentile_approx("price", 0.50).alias("median"),
@@ -110,6 +110,7 @@ print(f"\nAmsterdam records: {len(ams)}")
 ptypes = Counter(r.get("propertyType") for r in ams)
 print("Property types:", dict(ptypes))
 
+
 # %%
 # Rent parsing
 def parse_rent(r):
@@ -118,8 +119,9 @@ def parse_rent(r):
     m = re.search(r"[\d]+(?:\.\d+)?", s)
     return float(m.group()) if m else None
 
+
 rents = [parse_rent(r) for r in ams if parse_rent(r)]
-print(f"Rent — min: €{min(rents):.0f}, max: €{max(rents):.0f}, avg: €{sum(rents)/len(rents):.0f}")
+print(f"Rent — min: €{min(rents):.0f}, max: €{max(rents):.0f}, avg: €{sum(rents) / len(rents):.0f}")
 
 # Suspicious outliers
 print(f"Rent < €200: {sum(1 for r in rents if r < 200)} records")

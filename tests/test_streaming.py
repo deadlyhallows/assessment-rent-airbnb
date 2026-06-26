@@ -15,9 +15,7 @@ def pipeline_config(tmp_path):
     output = tmp_path / "output"
     geo = tmp_path / "geo"
     geo.mkdir()
-    (geo / "post_codes.geojson").write_text(
-        '{"type":"FeatureCollection","features":[]}'
-    )
+    (geo / "post_codes.geojson").write_text('{"type":"FeatureCollection","features":[]}')
     return PipelineConfig(
         airbnb_csv_path=str(tmp_path / "airbnb.csv"),
         rentals_json_path=str(tmp_path / "rentals.json"),

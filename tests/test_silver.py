@@ -28,38 +28,74 @@ def airbnb_bronze(spark, tmp_path):
 @pytest.fixture()
 def rentals_bronze(spark, tmp_path):
     records = [
-        {"_id": ["r1"], "city": "Amsterdam", "postalCode": "1053AB",
-         "rent": "€ 1200,-", "areaSqm": "45 m2", "additionalCostsRaw": "\n€ 100\n",
-         "propertyType": "Apartment", "isRoomActive": "true",
-         "furnish": "Furnished", "energyLabel": "A",
-         "latitude": "52.3700", "longitude": "4.8700",
-         "crawledAt": ["2019-07-26T22:18:23.018+0000"],
-         "firstSeenAt": ["2019-07-14T11:25:46.511+0000"],
-         "lastSeenAt": ["2019-07-26T22:18:23.142+0000"]},
-        {"_id": ["r2"], "city": "Amsterdam", "postalCode": "1016PK",
-         "rent": "€ 800,-", "areaSqm": "22 m2", "additionalCostsRaw": "\n€ 0\n",
-         "propertyType": "Room", "isRoomActive": "true",
-         "furnish": "Unfurnished", "energyLabel": "B",
-         "latitude": "52.3680", "longitude": "4.8800",
-         "crawledAt": ["2019-07-26T22:18:23.018+0000"],
-         "firstSeenAt": ["2019-07-14T11:25:46.511+0000"],
-         "lastSeenAt": ["2019-07-26T22:18:23.142+0000"]},
-        {"_id": ["r3"], "city": "Rotterdam", "postalCode": "3074HN",  # excluded
-         "rent": "€ 500,-", "areaSqm": "14 m2", "additionalCostsRaw": "\n€ 50\n",
-         "propertyType": "Room", "isRoomActive": "true",
-         "furnish": "Unfurnished", "energyLabel": "Unknown",
-         "latitude": "51.896", "longitude": "4.514",
-         "crawledAt": ["2019-07-26T22:18:23.018+0000"],
-         "firstSeenAt": ["2019-07-14T11:25:46.511+0000"],
-         "lastSeenAt": ["2019-07-26T22:18:23.142+0000"]},
-        {"_id": ["r4"], "city": "Amsterdam", "postalCode": "1020ZZ",
-         "rent": "€ 1,-", "areaSqm": "5 m2", "additionalCostsRaw": "",  # invalid: rent too low
-         "propertyType": "Room", "isRoomActive": "false",
-         "furnish": "Unfurnished", "energyLabel": "G",
-         "latitude": "52.3800", "longitude": "4.8600",
-         "crawledAt": ["2019-07-26T22:18:23.018+0000"],
-         "firstSeenAt": ["2019-07-14T11:25:46.511+0000"],
-         "lastSeenAt": ["2019-07-26T22:18:23.142+0000"]},
+        {
+            "_id": ["r1"],
+            "city": "Amsterdam",
+            "postalCode": "1053AB",
+            "rent": "€ 1200,-",
+            "areaSqm": "45 m2",
+            "additionalCostsRaw": "\n€ 100\n",
+            "propertyType": "Apartment",
+            "isRoomActive": "true",
+            "furnish": "Furnished",
+            "energyLabel": "A",
+            "latitude": "52.3700",
+            "longitude": "4.8700",
+            "crawledAt": ["2019-07-26T22:18:23.018+0000"],
+            "firstSeenAt": ["2019-07-14T11:25:46.511+0000"],
+            "lastSeenAt": ["2019-07-26T22:18:23.142+0000"],
+        },
+        {
+            "_id": ["r2"],
+            "city": "Amsterdam",
+            "postalCode": "1016PK",
+            "rent": "€ 800,-",
+            "areaSqm": "22 m2",
+            "additionalCostsRaw": "\n€ 0\n",
+            "propertyType": "Room",
+            "isRoomActive": "true",
+            "furnish": "Unfurnished",
+            "energyLabel": "B",
+            "latitude": "52.3680",
+            "longitude": "4.8800",
+            "crawledAt": ["2019-07-26T22:18:23.018+0000"],
+            "firstSeenAt": ["2019-07-14T11:25:46.511+0000"],
+            "lastSeenAt": ["2019-07-26T22:18:23.142+0000"],
+        },
+        {
+            "_id": ["r3"],
+            "city": "Rotterdam",
+            "postalCode": "3074HN",  # excluded
+            "rent": "€ 500,-",
+            "areaSqm": "14 m2",
+            "additionalCostsRaw": "\n€ 50\n",
+            "propertyType": "Room",
+            "isRoomActive": "true",
+            "furnish": "Unfurnished",
+            "energyLabel": "Unknown",
+            "latitude": "51.896",
+            "longitude": "4.514",
+            "crawledAt": ["2019-07-26T22:18:23.018+0000"],
+            "firstSeenAt": ["2019-07-14T11:25:46.511+0000"],
+            "lastSeenAt": ["2019-07-26T22:18:23.142+0000"],
+        },
+        {
+            "_id": ["r4"],
+            "city": "Amsterdam",
+            "postalCode": "1020ZZ",
+            "rent": "€ 1,-",
+            "areaSqm": "5 m2",
+            "additionalCostsRaw": "",  # invalid: rent too low
+            "propertyType": "Room",
+            "isRoomActive": "false",
+            "furnish": "Unfurnished",
+            "energyLabel": "G",
+            "latitude": "52.3800",
+            "longitude": "4.8600",
+            "crawledAt": ["2019-07-26T22:18:23.018+0000"],
+            "firstSeenAt": ["2019-07-14T11:25:46.511+0000"],
+            "lastSeenAt": ["2019-07-26T22:18:23.142+0000"],
+        },
     ]
     p = tmp_path / "rentals.json"
     p.write_text(json.dumps(records))
@@ -70,8 +106,8 @@ def rentals_bronze(spark, tmp_path):
 # Airbnb silver tests
 # ---------------------------------------------------------------------------
 
-class TestAirbnbSilver:
 
+class TestAirbnbSilver:
     def test_pc4_extraction_plain(self, spark, airbnb_bronze):
         df = clean_airbnb_silver(spark, airbnb_bronze)
         rows = {r["zipcode_raw"]: r["pc4"] for r in df.select("zipcode_raw", "pc4").collect()}
@@ -122,8 +158,8 @@ class TestAirbnbSilver:
 # Rentals silver tests
 # ---------------------------------------------------------------------------
 
-class TestRentalsSilver:
 
+class TestRentalsSilver:
     def test_amsterdam_only(self, spark, rentals_bronze):
         df = clean_rentals_silver(spark, rentals_bronze)
         cities = {r["city"] for r in df.select("city").collect()}

@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 # Airbnb silver
 # ---------------------------------------------------------------------------
 
+
 def clean_airbnb_silver(
     spark: SparkSession,
     bronze_df: DataFrame,
@@ -33,25 +34,22 @@ def clean_airbnb_silver(
     logger.info("Cleaning Airbnb silver")
 
     # 1. Normalise PC4
-    df = bronze_df.withColumn(
-        "pc4",
-        F.regexp_extract(F.trim(F.col("zipcode")), r"^(\d{4})", 1)
-    ).withColumn(
-        "zipcode_raw", F.col("zipcode")
-    ).withColumn(
-        "pc4_source",
-        F.when(F.col("pc4") != "", F.lit("raw")).otherwise(F.lit("missing"))
+    df = (
+        bronze_df.withColumn("pc4", F.regexp_extract(F.trim(F.col("zipcode")), r"^(\d{4})", 1))
+        .withColumn("zipcode_raw", F.col("zipcode"))
+        .withColumn(
+            "pc4_source", F.when(F.col("pc4") != "", F.lit("raw")).otherwise(F.lit("missing"))
+        )
     )
 
     # 2. Cast numeric columns (try_cast → null on bad input, no exception)
     df = (
-        df
-        .withColumn("latitude",        F.expr("try_cast(latitude as double)"))
-        .withColumn("longitude",       F.expr("try_cast(longitude as double)"))
-        .withColumn("accommodates",    F.expr("try_cast(accommodates as int)"))
-        .withColumn("bedrooms",        F.expr("try_cast(bedrooms as float)"))
+        df.withColumn("latitude", F.expr("try_cast(latitude as double)"))
+        .withColumn("longitude", F.expr("try_cast(longitude as double)"))
+        .withColumn("accommodates", F.expr("try_cast(accommodates as int)"))
+        .withColumn("bedrooms", F.expr("try_cast(bedrooms as float)"))
         .withColumn("price_eur_night", F.expr("try_cast(price as double)"))
-        .withColumn("review_score",    F.expr("try_cast(review_scores_value as float)"))
+        .withColumn("review_score", F.expr("try_cast(review_scores_value as float)"))
     )
 
     # 3. Filter Amsterdam (PC4 1000–1109) or missing (geo-enrich candidates)
@@ -77,12 +75,19 @@ def clean_airbnb_silver(
     valid_df = _flag_outliers(valid_df, "price_eur_night", "is_price_outlier")
 
     silver_df = valid_df.select(
-        "zipcode_raw", "pc4", "pc4_source",
-        "latitude", "longitude", "room_type",
-        "accommodates", "bedrooms",
-        "price_eur_night", "review_score",
+        "zipcode_raw",
+        "pc4",
+        "pc4_source",
+        "latitude",
+        "longitude",
+        "room_type",
+        "accommodates",
+        "bedrooms",
+        "price_eur_night",
+        "review_score",
         "is_price_outlier",
-        "_ingested_at", "_source_file",
+        "_ingested_at",
+        "_source_file",
     ).withColumn("_layer", F.lit("silver"))
 
     if output_path:
@@ -94,6 +99,7 @@ def clean_airbnb_silver(
 # ---------------------------------------------------------------------------
 # Rentals silver
 # ---------------------------------------------------------------------------
+
 
 def clean_rentals_silver(
     spark: SparkSession,
@@ -108,42 +114,43 @@ def clean_rentals_silver(
     log_row_count(df, "Amsterdam rentals: %d")
 
     # Parse rent: extract digits only → try_cast (handles empty string → null)
-    df = df.withColumn(
-        "_rent_digits",
-        F.regexp_extract(F.regexp_replace(F.col("rent"), r"[^\d]", ""), r"(\d+)", 1)
-    ).withColumn(
-        "rent_eur_month",
-        F.expr("try_cast(_rent_digits as double)")
-    ).drop("_rent_digits")
+    df = (
+        df.withColumn(
+            "_rent_digits",
+            F.regexp_extract(F.regexp_replace(F.col("rent"), r"[^\d]", ""), r"(\d+)", 1),
+        )
+        .withColumn("rent_eur_month", F.expr("try_cast(_rent_digits as double)"))
+        .drop("_rent_digits")
+    )
 
     # Parse additional costs
-    df = df.withColumn(
-        "_costs_digits",
-        F.regexp_extract(F.regexp_replace(F.col("additionalCostsRaw"), r"\s+", ""), r"(\d+)", 1)
-    ).withColumn(
-        "additional_costs_eur",
-        F.when(
-            F.col("_costs_digits").isNull() | (F.col("_costs_digits") == ""),
-            F.lit(0.0)
-        ).otherwise(F.expr("try_cast(_costs_digits as double)"))
-    ).drop("_costs_digits")
+    df = (
+        df.withColumn(
+            "_costs_digits",
+            F.regexp_extract(
+                F.regexp_replace(F.col("additionalCostsRaw"), r"\s+", ""), r"(\d+)", 1
+            ),
+        )
+        .withColumn(
+            "additional_costs_eur",
+            F.when(
+                F.col("_costs_digits").isNull() | (F.col("_costs_digits") == ""), F.lit(0.0)
+            ).otherwise(F.expr("try_cast(_costs_digits as double)")),
+        )
+        .drop("_costs_digits")
+    )
 
     # Parse area
     df = df.withColumn(
-        "area_sqm",
-        F.expr("try_cast(regexp_extract(areaSqm, '(\\\\d+)', 1) as int)")
+        "area_sqm", F.expr("try_cast(regexp_extract(areaSqm, '(\\\\d+)', 1) as int)")
     )
 
     # PC4
-    df = df.withColumn(
-        "pc4",
-        F.regexp_extract(F.trim(F.col("postalCode")), r"^(\d{4})", 1)
-    )
+    df = df.withColumn("pc4", F.regexp_extract(F.trim(F.col("postalCode")), r"^(\d{4})", 1))
 
     # Cast types
     df = (
-        df
-        .withColumn("latitude",  F.expr("try_cast(latitude as double)"))
+        df.withColumn("latitude", F.expr("try_cast(latitude as double)"))
         .withColumn("longitude", F.expr("try_cast(longitude as double)"))
         .withColumn("is_active", F.lower(F.col("isRoomActive")).cast(BooleanType()))
         .withColumnRenamed("_id", "listing_id")
@@ -162,14 +169,21 @@ def clean_rentals_silver(
     valid_df = _flag_outliers(valid_df, "rent_eur_month", "is_rent_outlier")
 
     silver_df = valid_df.select(
-        "listing_id", "pc4",
-        "latitude", "longitude",
-        "property_type", "area_sqm",
-        "rent_eur_month", "additional_costs_eur",
-        "is_active", "furnish", "energy_label",
+        "listing_id",
+        "pc4",
+        "latitude",
+        "longitude",
+        "property_type",
+        "area_sqm",
+        "rent_eur_month",
+        "additional_costs_eur",
+        "is_active",
+        "furnish",
+        "energy_label",
         "is_rent_outlier",
         "city",
-        "_ingested_at", "_source_file",
+        "_ingested_at",
+        "_source_file",
     ).withColumn("_layer", F.lit("silver"))
 
     if output_path:
@@ -181,6 +195,7 @@ def clean_rentals_silver(
 # ---------------------------------------------------------------------------
 # Geo-enrichment  (Level 5 stretch goal)
 # ---------------------------------------------------------------------------
+
 
 class Pc4SpatialIndex:
     """Point-in-polygon PC4 lookup. Module-level so Spark can broadcast it."""
@@ -292,13 +307,15 @@ def _apply_pc4_lookup(df: DataFrame, lookup_udf: Callable) -> DataFrame:
         df.withColumn("pc4_geo", lookup_udf(F.col("latitude"), F.col("longitude")))
         .withColumn(
             "pc4",
-            F.when((F.col("pc4") == "") | F.col("pc4").isNull(), F.col("pc4_geo"))
-            .otherwise(F.col("pc4")),
+            F.when((F.col("pc4") == "") | F.col("pc4").isNull(), F.col("pc4_geo")).otherwise(
+                F.col("pc4")
+            ),
         )
         .withColumn(
             "pc4_source",
-            F.when(F.col("pc4_source") == "missing", F.lit("geo_enriched"))
-            .otherwise(F.col("pc4_source")),
+            F.when(F.col("pc4_source") == "missing", F.lit("geo_enriched")).otherwise(
+                F.col("pc4_source")
+            ),
         )
         .drop("pc4_geo")
     )
@@ -307,6 +324,7 @@ def _apply_pc4_lookup(df: DataFrame, lookup_udf: Callable) -> DataFrame:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _split_by_condition(df: DataFrame, valid_cond: Column) -> tuple[DataFrame, DataFrame]:
     """Split a DataFrame into valid and quarantine sets without subtract()."""
